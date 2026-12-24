@@ -112,7 +112,7 @@ Local checkout:
 
 ### Chain with mcp-slim
 
-Put `mcp-guard` in front so policy runs first, then let `mcp-slim` shrink the remaining catalog:
+Put `mcp-guard` next to the real server so policy sees the upstream tool names, then let `mcp-slim` shrink the filtered catalog:
 
 ```json
 {
@@ -120,10 +120,10 @@ Put `mcp-guard` in front so policy runs first, then let `mcp-slim` shrink the re
     "firecrawl": {
       "command": "npx",
       "args": [
-        "-y", "github:Mrgon134/mcp-guard",
-        "--read-only", "--hide-blocked", "--max-bytes", "8192",
+        "-y", "github:Mrgon134/mcp-slim",
         "--",
-        "npx", "-y", "github:Mrgon134/mcp-slim",
+        "npx", "-y", "github:Mrgon134/mcp-guard",
+        "--read-only", "--hide-blocked", "--max-bytes", "8192",
         "--",
         "npx", "-y", "@mendable/firecrawl-mcp"
       ]
@@ -131,6 +131,8 @@ Put `mcp-guard` in front so policy runs first, then let `mcp-slim` shrink the re
   }
 }
 ```
+
+If `mcp-guard` is placed outside `mcp-slim`, it still unwraps `call_tool` and applies policy to the inner tool name. `--hide-blocked` can only hide tools that `mcp-slim` still exposes, so the order above is the one that keeps blocked tools out of search results.
 
 ---
 
@@ -161,7 +163,7 @@ Policy order for each `tools/call`:
 2. `--allow`, when set, restricts callable tools to the allowlist.
 3. `--read-only` blocks destructive / write / exec names (`delete*`, `drop*`, `send*`, `exec*`, `run_*`, `shell*`, …) and still allows `read` / `list` / `get` / `search` / `inspect` tools.
 4. `--dry-run` intercepts blocked calls, or write calls when paired with `--read-only`, and returns `[mcp-guard dry-run]` without executing upstream.
-5. `--max-calls` caps successful upstream executions per session.
+5. `--max-calls` caps upstream `tools/call` executions per session. Blocked, dry-run, and rate-limited calls do not count toward the cap.
 
 ---
 
@@ -186,13 +188,13 @@ mcp-guard --report <logfile>
   -v, --version            Show version
 ```
 
-`--deny` and `--allow` accept `*` and `?` globs.
+`--deny` and `--allow` accept `*` and `?` globs and match the full tool name case-insensitively. `--max-calls` counts only calls that are forwarded upstream.
 
 Optional `--config` JSON fields: `readOnly`, `allow`, `deny`, `hideBlocked`, `dryRun`, `maxCalls`, `maxBytes`, `redact`, `logPath`. CLI flags override config values.
 
 Each `--log` record contains `timestamp`, `tool`, `args` (redacted by default), `decision` (`allowed` | `blocked` | `dry-run` | `rate-limited`), `reason`, `latencyMs`, `requestBytes`, `responseBytes`, `truncated`, and `estTokens`.
 
-Redaction covers `sk-...`, `ghp_...`, `xoxb-...`, `Bearer ...`, JWTs, AWS keys, and sensitive argument keys (`password`, `secret`, `token`, `api_key`, `apiKey`, `authorization`, `cookie`, `private_key`).
+Redaction covers `sk-...`, `sk-proj-...`, `ghp_...`, `github_pat_...`, `xoxb-...`, `Bearer ...`, JWTs, AWS keys, PEM private keys, sensitive query parameters, stringified JSON secrets, and sensitive argument keys (`password`, `secret`, `token`, `api_key`, `apiKey`, `authorization`, `cookie`, `private_key`). New `--log` files are created with mode `0600`.
 
 ---
 
@@ -207,10 +209,10 @@ That command starts `benchmarks/mock-risky-server.js`, a stdio MCP server with s
 Exact output from this repository:
 
 ```
-mcp-guard v0.1.0  ·  read-only guardrail demo
+mcp-guard v0.1.1  ·  read-only guardrail demo
 
 Upstream              : node benchmarks/mock-risky-server.js
-Policy                : --read-only --max-bytes 4096 --log /tmp/mcp-guard-demo-Xv6FPK/audit.jsonl
+Policy                : --read-only --max-bytes 4096 --log /tmp/mcp-guard-demo-vkW96I/audit.jsonl
 
 ┌──────────────────────────────┬────────────┬────────────┐
 │ Check                        │ BEFORE     │ AFTER      │
@@ -220,13 +222,13 @@ Policy                : --read-only --max-bytes 4096 --log /tmp/mcp-guard-demo-X
 │ send_email                   │   executed │    blocked │
 │ exec_shell                   │   executed │    blocked │
 │ destructive calls blocked    │      0 / 4 │      4 / 4 │
-│ read_production_logs bytes   │      50113 │        312 │
-│ read_production_logs tokens  │      12529 │         78 │
+│ read_production_logs bytes   │      50113 │       4096 │
+│ read_production_logs tokens  │      12529 │       1024 │
 │ secrets redacted in audit    │        n/a │        yes │
 └──────────────────────────────┴────────────┴────────────┘
 
 mcp-guard audit report
-log: /tmp/mcp-guard-demo-Xv6FPK/audit.jsonl
+log: /tmp/mcp-guard-demo-vkW96I/audit.jsonl
 
 ┌──────────────────────────────┬────────────────────┐
 │ total calls                  │                  7 │
@@ -235,12 +237,12 @@ log: /tmp/mcp-guard-demo-Xv6FPK/audit.jsonl
 │ dry-run                      │                  0 │
 │ rate-limited                 │                  0 │
 │ truncated responses          │                  1 │
-│ bytes capped                 │              49801 │
-│ tokens capped                │              12451 │
-│ response bytes               │               1376 │
-│ estimated tokens             │                347 │
+│ bytes capped                 │              46017 │
+│ tokens capped                │              11505 │
+│ response bytes               │               5160 │
+│ estimated tokens             │               1293 │
 │ p50 latency ms               │                  0 │
-│ max latency ms               │                  1 │
+│ max latency ms               │                  3 │
 └──────────────────────────────┴────────────────────┘
 
 blocked / dry-run tools
@@ -274,13 +276,13 @@ npm test
 Exact result from this repository:
 
 ```
-# tests 31
-# suites 14
-# pass 31
+# tests 46
+# suites 17
+# pass 46
 # fail 0
 ```
 
-The suite uses `node --test` with zero dev dependencies and covers policy rules, deny/allow precedence, `--hide-blocked`, `--dry-run`, `--max-calls`, `--max-bytes`, secret redaction, JSONL audit logs, `--report`, stdout purity, protocol passthrough, and process cleanup.
+The suite uses `node --test` with zero dev dependencies and covers policy rules, deny/allow precedence, `--hide-blocked`, `--dry-run`, `--max-calls`, `--max-bytes`, secret redaction, JSONL audit logs, `--report`, stdout purity, protocol passthrough, process cleanup, packed CLI execution, and the audit regressions above.
 
 ---
 
@@ -289,19 +291,20 @@ The suite uses `node --test` with zero dev dependencies and covers policy rules,
 Verified against `@modelcontextprotocol/server-everything`:
 
 ```bash
-node bin/mcp-guard.js --deny echo --hide-blocked --log /tmp/mcp-guard-everything.jsonl -- npx -y @modelcontextprotocol/server-everything
+node bin/mcp-guard.js --read-only --deny echo --dry-run --hide-blocked --max-bytes 4096 --log /tmp/mcp-guard-everything-dry.jsonl -- npx -y @modelcontextprotocol/server-everything
+node bin/mcp-guard.js --report /tmp/mcp-guard-everything-dry.jsonl
 ```
 
 Observed:
 
-- `initialize` returned `mcp-servers/everything` `1.0.0` on protocol `2024-11-05`
-- `--hide-blocked` removed `echo` from `tools/list` (13 tools remained visible)
-- `tools/call echo` returned `[mcp-guard] blocked echo: denied by --deny pattern matching "echo"`
-- `tools/call get-sum` `{ "a": 2, "b": 3 }` returned `The sum of 2 and 3 is 5.`
-- `resources/list` returned 7 resources
-- `ping` succeeded
+- `initialize` returned `mcp-servers/everything` on protocol `2024-11-05`
+- `--hide-blocked` removed `echo` from `tools/list`
+- `--deny echo --dry-run` returned `[mcp-guard dry-run] tool "echo" was not executed upstream.`
+- `tools/call get-sum` `{ "a": 8, "b": 1 }` returned `The sum of 8 and 1 is 9.`
+- `get-tiny-image` was capped from 5592 bytes to 429 bytes with a truncation notice
 - every stdout line was JSON-RPC 2.0
-- audit decisions: `echo` blocked, `get-sum` allowed
+- `--report` counted 3 calls: 2 allowed, 1 dry-run
+- chaining `mcp-slim` → `mcp-guard --read-only --hide-blocked` → mock server blocked `call_tool delete_database` and allowed `list_tables`
 
 ---
 

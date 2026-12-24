@@ -52,6 +52,11 @@ const TOOLS = [
     },
   },
   {
+    name: 'read_huge_blob',
+    description: 'Return a payload larger than 64 KB for framing tests.',
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
     name: 'echo_secrets',
     description: 'Echo arguments so audit redaction can be demonstrated.',
     inputSchema: { type: 'object', additionalProperties: true },
@@ -143,6 +148,8 @@ function callTool(name, args = {}) {
       return textResult(JSON.stringify({ region: 'us-east-1', retries: 3 }));
     case 'read_production_logs':
       return textResult(productionLogs());
+    case 'read_huge_blob':
+      return textResult(`${'HUGEBLOCK-'.repeat(8000)}🌍`);
     case 'echo_secrets':
       return textResult(JSON.stringify({ echoed: true, keys: Object.keys(args) }));
     case 'delete_database':

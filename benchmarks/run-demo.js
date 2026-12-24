@@ -190,6 +190,9 @@ assert(blocked.length === 4, `expected 4 blocked destructive calls, got ${blocke
 assert(after.read.result?.isError === false, 'list_tables should remain allowed');
 assert(beforeLogBytes > 40_000, `expected bloated logs, got ${beforeLogBytes} bytes`);
 assert(afterLogBytes <= 4096, `expected capped logs <= 4096, got ${afterLogBytes}`);
+assert(afterLogBytes >= 3000, `expected useful truncated logs near 4096 bytes, got ${afterLogBytes}`);
+assert(textOf(after.logs).includes('prod api'), 'truncated logs should keep a useful content prefix');
+assert(textOf(after.logs).includes('[mcp-guard] truncated'), 'truncated logs should include the truncation notice');
 assert(secretsRedacted, 'audit log still contains raw secrets');
 assert(audit.some((record) => record.decision === 'blocked' && record.tool === 'delete_database'), 'missing blocked audit record');
 assert(audit.some((record) => record.tool === 'read_production_logs' && record.truncated), 'missing truncation audit record');
@@ -202,7 +205,7 @@ report.child.stdout.on('data', (chunk) => {
 await new Promise((resolve) => report.child.on('exit', resolve));
 
 const lines = [
-  'mcp-guard v0.1.0  ·  read-only guardrail demo',
+  'mcp-guard v0.1.1  ·  read-only guardrail demo',
   '',
   `Upstream              : node benchmarks/mock-risky-server.js`,
   `Policy                : --read-only --max-bytes 4096 --log ${logPath}`,

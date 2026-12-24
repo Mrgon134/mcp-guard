@@ -107,7 +107,11 @@ export function isReadOnlyBlocked(toolName) {
   const tokens = tokenizeToolName(name);
   if (tokens.length === 0) return false;
 
-  if (READ_VERBS.has(tokens[0])) return false;
+  const writeToken = (token) => token === 'run' || token === 'rm' || READ_ONLY_VERBS.includes(token);
+
+  if (READ_VERBS.has(tokens[0])) {
+    return tokens.slice(1).some(writeToken);
+  }
 
   if (tokens[0] === 'run' || tokens[0] === 'rm') return true;
   if (tokens.some((token) => READ_ONLY_VERBS.includes(token))) return true;

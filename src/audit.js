@@ -10,7 +10,15 @@ export function ensureLogDir(logPath) {
 export function appendAuditRecord(logPath, record) {
   if (!logPath) return;
   ensureLogDir(logPath);
-  fs.appendFileSync(logPath, `${JSON.stringify(record)}\n`, 'utf8');
+  const existed = fs.existsSync(logPath);
+  fs.appendFileSync(logPath, `${JSON.stringify(record)}\n`, { encoding: 'utf8', mode: 0o600 });
+  if (!existed) {
+    try {
+      fs.chmodSync(logPath, 0o600);
+    } catch {
+      // chmod is best-effort on platforms that ignore POSIX modes
+    }
+  }
 }
 
 export function buildAuditRecord({
@@ -49,9 +57,17 @@ export function buildAuditRecord({
 export function readAuditLog(logPath) {
   const raw = fs.readFileSync(logPath, 'utf8');
   const records = [];
-  for (const line of raw.split(/\r?\n/)) {
+  const skipped = [];
+  const lines = raw.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
     if (!line.trim()) continue;
-    records.push(JSON.parse(line));
+    try {
+      records.push(JSON.parse(line));
+    } catch (error) {
+      skipped.push({ line: i + 1, error: error.message, preview: line.slice(0, 80) });
+    }
   }
+  records.skipped = skipped;
   return records;
 }

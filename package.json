@@ -1,0 +1,41 @@
+{
+  "name": "@mrgon134/mcp-guard",
+  "version": "0.1.0",
+  "description": "Zero-dependency stdio MCP security, guardrail, and audit proxy for Claude Code, Cursor, Codex, and other MCP hosts.",
+  "type": "module",
+  "bin": {
+    "mcp-guard": "./bin/mcp-guard.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "benchmarks",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT",
+  "author": "Mrgon134 (https://github.com/Mrgon134)",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Mrgon134/mcp-guard.git"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "cli",
+    "proxy",
+    "stdio",
+    "security",
+    "guardrail",
+    "audit",
+    "llm"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "demo": "node benchmarks/run-demo.js",
+    "start": "node bin/mcp-guard.js"
+  }
+}

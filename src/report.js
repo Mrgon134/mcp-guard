@@ -87,6 +87,7 @@ function row(label, value) {
 
 export function formatReport(records, logPath) {
   const summary = summarizeAudit(records);
+  const skipped = Array.isArray(records.skipped) ? records.skipped : [];
   const lines = [
     'mcp-guard audit report',
     `log: ${logPath}`,
@@ -126,8 +127,15 @@ export function formatReport(records, logPath) {
     }
   }
 
+  if (skipped.length > 0) {
+    lines.push('', `skipped malformed JSONL lines: ${skipped.length}`);
+    for (const item of skipped.slice(0, 8)) {
+      lines.push(`  line ${item.line}: ${item.error}`);
+    }
+  }
+
   lines.push('');
-  return { text: `${lines.join('\n')}\n`, summary };
+  return { text: `${lines.join('\n')}\n`, summary: { ...summary, skipped: skipped.length } };
 }
 
 export function renderReportFile(logPath) {

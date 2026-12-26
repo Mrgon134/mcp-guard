@@ -1,6 +1,6 @@
 {
   "name": "@mrgon134/mcp-guard",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Zero-dependency stdio MCP security, guardrail, and audit proxy for Claude Code, Cursor, Codex, and other MCP hosts.",
   "type": "module",
   "bin": {

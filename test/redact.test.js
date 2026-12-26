@@ -45,4 +45,20 @@ describe('secret redaction', () => {
     assert.equal(out.private_key, REDACTED);
     assert.equal(out.username, 'ada');
   });
+
+  it('redacts nested values, query params, stringified JSON, PEM keys, and sk-proj tokens', () => {
+    const pem = '-----BEGIN PRIVATE KEY-----\nMIIBfake\n-----END PRIVATE KEY-----';
+    const out = redactValue({
+      nested: { list: [{ token: 'abc' }] },
+      url: 'https://example.test/v1?api_key=supersecret&ok=1',
+      blob: '{"password":"hunter2","user":"ada"}',
+      pem,
+      proj: 'sk-proj-abcdefghijklmnopqrstuvwxyz',
+    });
+    assert.equal(out.nested.list[0].token, REDACTED);
+    assert.equal(out.url.includes('supersecret'), false);
+    assert.equal(out.blob.includes('hunter2'), false);
+    assert.equal(out.pem.includes('BEGIN PRIVATE KEY'), false);
+    assert.equal(out.proj, REDACTED);
+  });
 });

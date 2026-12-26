@@ -88,7 +88,11 @@ export class GuardProxy {
     const spawnError = new Promise((_, reject) => {
       this.child.on('error', (error) => reject(wrapSpawnError(this.command, error)));
     });
-    spawnError.catch(() => {});
+    spawnError.catch((error) => {
+      if (this.closing) return;
+      this.log(error.message);
+      process.exit(1);
+    });
 
     this.child.stderr.on('data', (chunk) => {
       this.stderr.write(chunk);
@@ -240,15 +244,18 @@ export class GuardProxy {
 
   #handleToolCall(message) {
     const started = Date.now();
-    const tool = message.params?.name;
-    const args = message.params?.arguments ?? {};
+    const requestedTool = message.params?.name;
+    const requestedArgs = message.params?.arguments ?? {};
+    const unwrapped = unwrapSlimCall(requestedTool, requestedArgs);
+    const tool = unwrapped.tool;
+    const args = unwrapped.args;
     const requestBytes = byteLength(message);
 
-    if (typeof tool !== 'string' || !tool) {
+    if (typeof requestedTool !== 'string' || !requestedTool) {
       const result = toolTextResult('[mcp-guard] tools/call requires a string "name".', true);
       const response = jsonRpcResult(message.id, result);
       this.#audit({
-        tool: tool ?? null,
+        tool: requestedTool ?? null,
         args,
         decision: 'blocked',
         reason: 'tools/call requires a string name',
@@ -340,7 +347,7 @@ export class GuardProxy {
     let originalBytes;
     let originalTokens;
 
-    if (this.policy.maxBytes != null && message.result !== undefined) {
+    if (this.policy.maxBytes != null && (message.result !== undefined || message.error !== undefined)) {
       const capped = capToolResponse(message, this.policy.maxBytes);
       outbound = capped.message;
       truncated = capped.truncated;
@@ -397,4 +404,14 @@ export class GuardProxy {
       this.log(`failed to write audit log: ${error.message}`);
     }
   }
+}
+
+function unwrapSlimCall(tool, args) {
+  if (tool === 'call_tool' && args && typeof args === 'object' && typeof args.name === 'string' && args.name) {
+    return {
+      tool: args.name,
+      args: args.arguments && typeof args.arguments === 'object' ? args.arguments : {},
+    };
+  }
+  return { tool, args };
 }

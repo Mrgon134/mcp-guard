@@ -134,8 +134,11 @@ describe('guardrails', () => {
   it('caps oversized tools/call responses', async () => {
     const state = await start(['--max-bytes', '4096']);
     const called = await callTool(state, 3, 'read_production_logs', { service: 'api' });
-    const encoded = JSON.stringify(called);
+    const { _skipped, ...rpc } = called;
+    const encoded = JSON.stringify(rpc);
     assert.ok(Buffer.byteLength(encoded, 'utf8') <= 4096);
+    assert.ok(Buffer.byteLength(encoded, 'utf8') >= 3000);
+    assert.match(toolText(called), /prod api/);
     assert.match(toolText(called), /\[mcp-guard\] truncated/);
     assert.equal(called.result._meta['mcp-guard/truncated'], true);
   });

@@ -18,7 +18,7 @@ Options:
   --allow <glob,...>       Restrict callable tools to the allowlist
   --hide-blocked           Filter blocked tools out of tools/list
   --dry-run                Intercept blocked/write calls without executing upstream
-  --max-calls <n>          Per-session cap on tools/call executions
+  --max-calls <n>          Cap upstream tools/call executions (blocked/dry-run do not count)
   --max-bytes <n>          Cap oversized tools/call responses (UTF-8 safe)
   --config <path>          JSON policy file (CLI flags override config)
   --log <path>             Append JSONL audit records for every tools/call
@@ -187,8 +187,12 @@ export async function main(argv) {
     return;
   }
   if (options.report) {
-    const report = renderReportFile(options.report);
-    process.stdout.write(report.text);
+    try {
+      const report = renderReportFile(options.report);
+      process.stdout.write(report.text);
+    } catch (error) {
+      throw new Error(`Failed to read audit log ${options.report}: ${error.message}`);
+    }
     return;
   }
   if (!options.command) {

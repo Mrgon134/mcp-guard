@@ -29,11 +29,11 @@ describe('CLI', () => {
   it('prints version and help', async () => {
     const version = await runCli(['--version']);
     assert.equal(version.code, 0);
-    assert.equal(version.stdout.trim(), '0.1.0');
+    assert.equal(version.stdout.trim(), '0.1.1');
 
     const help = await runCli(['--help']);
     assert.equal(help.code, 0);
-    assert.match(help.stdout, /mcp-guard v0.1.0/);
+    assert.match(help.stdout, /mcp-guard v0.1.1/);
     assert.match(help.stdout, /--read-only/);
   });
 

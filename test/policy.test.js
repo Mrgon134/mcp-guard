@@ -51,8 +51,24 @@ describe('read-only policy', () => {
       'read_production_logs',
       'echo_secrets',
       'postgres_query',
+      'get_deleted_items',
+      'get-sum',
     ]) {
       assert.equal(isReadOnlyBlocked(name), false, name);
+    }
+  });
+
+  it('matches case-insensitive and nested write names', () => {
+    for (const name of [
+      'DELETE_DATABASE',
+      'deleteDatabase',
+      'sendEmail',
+      'db.delete_user',
+      'github_delete_repo',
+      'rm-rf',
+      'read_and_delete',
+    ]) {
+      assert.equal(isReadOnlyBlocked(name), true, name);
     }
   });
 });
